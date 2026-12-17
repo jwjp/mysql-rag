@@ -206,12 +206,10 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# AI
-mysql-expert-llama-3-8b
+# 모델과 데이터 (PDF는 재배포할 수 없으므로 커밋하지 않음)
+adapter
 results
 db
 data/*
 !data/finetune_data.jsonl
-!data/mysql-8.0-en.pdf
-!data/mysql-errors-8.0-en.pdf
-!data/mysql-8.0-relnotes-en.pdf
+eval/answers.md

@@ -1,100 +1,101 @@
-# MySQL AI Expert (GPU)
+# mysql-rag
 
-A Retrieval-Augmented Generation (RAG) chatbot that turns your MySQL PDFs into a knowledge base and answers questions as a MySQL 8.0 expert. Optimized for CUDA GPUs with 4-bit quantized Llama-3 8B (Ko) + LoRA adapter and Chroma vector DB.
+MySQL 8.0 공식 문서를 검색해 답하는 로컬 RAG 챗봇입니다. 질문은 외부 API로 보내지 않고 내 GPU에서 처리하며, 답변과 함께 근거가 된 문서와 페이지를 보여 줍니다.
 
-## Key improvements in this version
-- Much faster PDF ingestion using PyMuPDF (fitz) and incremental Chroma persistence.
-- Processes all PDFs under `data/` (not just first one).
-- Normalized embeddings and improved chunking for better retrieval quality.
-- MMR retriever and controlled generation params to prevent repetitive answers and prompt echo.
-
-## Requirements
-- Python 3.13.1
-- pip 25.1.1
-- CUDA 12.6 GPU recommended
-- Install PyTorch trio separately for CUDA 12.6:
-  - pip install --index-url https://download.pytorch.org/whl/cu126 torch torchvision torchaudio
-- Then install the rest:
-  - pip install -r requirements.txt
-
-requirements.txt already includes:
-- transformers, accelerate, bitsandbytes, peft, trl
-- langchain, langchain-community, langchain-chroma, langchain-huggingface, sentence-transformers, chromadb
-- fastapi, uvicorn, streamlit, requests, tqdm
-- pymupdf (for fast PDF parsing)
-
-## Prepare data
-- Put your MySQL PDFs into the `data/` folder.
-
-## Build the vector DB (RAG)
-Run:
-- python ingest.py
-
-This will:
-- Use PyMuPDF to parse all PDFs in `data/`
-- Split into ~1000-char chunks with 150 overlap
-- Create/update the `db/` Chroma store incrementally (persists after each file)
-
-## Optional: Fine-tune the model
-- Prepare `data/finetune_data.jsonl` (SFT format)
-- Run: python finetune.py
-- The LoRA adapter is saved to `mysql-expert-llama-3-8b/`
-
-## Run the backend API
-- python -m uvicorn main:app --host 127.0.0.1 --port 8000
-- The API has no authentication, so keep it on the loopback address.
-
-Endpoint:
-- POST /ask with JSON {"query": "your question"}
-
-## Simple web UI (Streamlit)
-- streamlit run app.py
-
-## Example
 ```
-POST http://127.0.0.1:8000/ask
-{"query": "What are the advantages of the InnoDB storage engine?"}
+PDF → ingest.py → db/ (Chroma) → main.py (FastAPI /ask) ← app.py (Streamlit)
 ```
-Expected behavior:
-- The answer should be concise, based on retrieved context, and avoid repetitive phrases.
-- If no relevant context is found, server returns a helpful message asking for more specific question or data.
 
-## Notes on performance
-- If you have OOM during embeddings, reduce ENCODE_BATCH_SIZE in ingest.py.
-- If retrieval results feel redundant, adjust retriever k/fetch_k or chunk size/overlap.
-- Keep `normalize_embeddings=True` for sentence-transformers when using cosine similarity.
+- 답변 모델: [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) (4비트)
+- 임베딩 모델: [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (한국어 질문으로 영어 문서 검색)
 
-## Troubleshooting
-- If `PyMuPDF` not found: `pip install pymupdf`
-- If GPU not detected: run `python checktorch.py` to verify CUDA availability.
+## 설치
 
-## License
-See LICENSE.
+Python 3.13 이상과 VRAM 8GB 이상의 NVIDIA GPU를 권장합니다. GPU가 없어도 실행되지만 매우 느립니다.
 
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cu132
+pip install -r requirements.txt
+python checktorch.py
+```
 
-## Korean/English optimization
-- Default embeddings: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 for strong Korean and multilingual retrieval.
-- You can switch to an English-only model (e.g., all-MiniLM-L6-v2) if your corpus is only English. Update `embedding_model_name` in `main.py` and `model_name` in `ingest.py` accordingly.
+`cu132`는 예시입니다. [PyTorch 설치 안내](https://pytorch.org/get-started/locally/)에서 내 드라이버에 맞는 값을 고르세요. `checktorch.py`의 마지막 줄이 `True`면 GPU를 쓸 수 있습니다.
 
-## Fine-tuning data format (KR/EN)
-Place a JSONL file at `data/finetune_data.jsonl` where each line follows the OpenAI-style chat message schema:
+## 실행
 
-Example (English):
-{"messages": [
-  {"role": "system", "content": "You are a MySQL 8.0 database expert. Please answer questions with clear technical reasoning."},
-  {"role": "user", "content": "What are the advantages of the InnoDB storage engine?"},
-  {"role": "assistant", "content": "InnoDB supports ACID transactions, row-level locking, and foreign keys, which improve concurrency and integrity."}
-]}
+```
+python download.py          # MySQL 공식 사이트에서 PDF 받기 (약 58MB)
+python ingest.py            # 벡터 DB 만들기
+python main.py              # API 서버 (http://127.0.0.1:8000)
+streamlit run app.py        # 채팅 화면 (다른 터미널에서)
+```
 
-Example (Korean):
-{"messages": [
-  {"role": "system", "content": "당신은 MySQL 8.0 데이터베이스 전문가입니다. 기술적 근거를 들어 명확히 답변하세요."},
-  {"role": "user", "content": "InnoDB 스토리지 엔진의 장점은 무엇인가요?"},
-  {"role": "assistant", "content": "InnoDB는 트랜잭션을 지원하고, 행 단위 잠금을 사용하며, 외래 키 제약을 지원합니다. 이는 동시성과 데이터 무결성에 유리합니다."}
-]}
+- `data/`에 다른 PDF를 넣어도 됩니다. `ingest.py`를 다시 실행하면 바뀐 부분만 반영하고, 중단된 작업은 이어서 처리합니다.
+- `data/`에서 PDF를 지워도 DB에는 남습니다. 완전히 빼려면 `db/` 폴더를 지우고 다시 만드세요.
+- API에는 인증이 없으므로 `127.0.0.1`에서만 사용하세요.
 
-`finetune.py` uses the model's chat template (`tokenizer.apply_chat_template`) so both KR/EN data are supported out of the box.
+## API
 
-## Ingestion robustness
-- Adaptive sub-batching automatically reduces batch size if the underlying store rejects large batches.
-- Safe persistence: if the wrapper lacks `persist()`, the code tries the underlying client or no-ops, avoiding crashes.
+```
+POST /ask
+{"query": "InnoDB의 기본 격리 수준은?"}
+
+{"answer": "...", "sources": [{"source": "mysql-8.0-en.pdf", "page": 3143}]}
+```
+
+질문은 1000자까지입니다. 한 번에 하나씩 처리하며, 60초 넘게 기다리면 503을 돌려줍니다. `page`는 PDF 파일의 페이지 순서로, 본문에 인쇄된 번호와 다릅니다.
+
+## 설정
+
+환경 변수로 바꿉니다. 나머지 값은 `config.py`에 있습니다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `LLM_MODEL` | `Qwen/Qwen3-4B-Instruct-2507` | 답변 모델 |
+| `EMBED_MODEL` | `BAAI/bge-m3` | 임베딩 모델. 바꾸면 `db/`를 지우고 다시 만들어야 합니다 |
+| `EMBED_BATCH_SIZE` | `32` | GPU 메모리가 부족하면 줄이세요 |
+| `TOP_K` | `5` | 답변에 쓸 문서 조각 수 |
+| `MAX_NEW_TOKENS` | `1024` | 답변 최대 길이 |
+| `ADAPTER_PATH` | 없음 | 파인튜닝한 어댑터 폴더 |
+
+## 평가
+
+```
+python -m eval.evaluate             # 검색 평가
+python -m eval.evaluate --answers   # 답변도 만들어 eval/answers.md에 저장
+```
+
+`eval/questions.jsonl`의 질문 24개로, 정답 문구가 든 문서 조각이 상위 5개 안에 있는지 확인합니다.
+
+| 검색 방식 | 적중률@5 | MRR |
+|---|---|---|
+| 이전 임베딩 (MiniLM, 128토큰 제한) | 6/24 (25%) | 0.14 |
+| bge-m3 | 19/24 (79%) | 0.59 |
+| bge-m3 + 오류 번호 정확 검색 (현재) | 21/24 (88%) | 0.69 |
+
+2026-12-17에 전체 25,839개 조각 중 1,594개(정답, 헷갈리기 쉬운 조각, 무작위 400개)로 비교한 값입니다. 전체 문서로 만든 DB에서는 더 낮을 수 있습니다.
+
+## 파인튜닝 (선택)
+
+검색 평가와 답변을 먼저 확인하고, 말투나 답변 형식을 바꿔야 할 때만 사용하세요. 사실 정보는 문서 검색이 담당합니다. 들어 있는 `data/finetune_data.jsonl`은 형식을 보여 주는 예시 3건이므로, 수백 건 이상으로 바꿔야 효과를 기대할 수 있습니다.
+
+```
+pip install -r requirements-dev.txt
+python finetune.py                  # adapter/ 폴더에 저장
+$env:ADAPTER_PATH = "adapter"; python main.py
+```
+
+## 테스트
+
+```
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+모델을 내려받지 않고 실행됩니다.
+
+## 라이선스
+
+코드는 [LICENSE](LICENSE)(Unlicense)를 따릅니다. MySQL 문서는 Oracle의 저작물이며 재배포가 제한되어 저장소에 포함하지 않습니다.
