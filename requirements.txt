@@ -1,32 +1,18 @@
---extra-index-url https://download.pytorch.org/whl/cu126
+# PyTorch는 GPU에 맞는 빌드로 먼저 설치하세요 (README 참고).
+# 답변 모델
+transformers==5.27.1
+accelerate==1.16.0
+bitsandbytes==0.51.0
 
-# LLM 및 파인튜닝 관련
-# torch
-# torchvision
-# torchaudio
-transformers
-datasets
-accelerate
-bitsandbytes
-peft
-trl
+# 문서 처리와 검색
+sentence-transformers==6.3.0
+chromadb==1.5.9
+langchain-text-splitters==1.2.0
+pymupdf==2.2
 
-# RAG 및 데이터 처리 관련
-langchain
-langchain-community
-langchain-text-splitters
-langchain-huggingface
-langchain-chroma
-sentence-transformers
-chromadb
-pymupdf
-
-# API 서버 및 UI 관련
-fastapi
-uvicorn[standard]
-streamlit
-requests
-tqdm
-
-# 1. pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
-# 2. pip install -r requirements.txt --no-deps
+# 서버와 화면
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+streamlit==1.68.0
+requests==2.34.2
+tqdm==4.70.2
