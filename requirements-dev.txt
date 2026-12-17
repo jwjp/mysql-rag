@@ -1,0 +1,10 @@
+-r requirements.txt
+
+# 파인튜닝(선택)
+peft==0.22.0
+trl==1.20.0
+datasets==5.2.0
+
+# 테스트
+pytest==9.2.0
+httpx==0.29.0

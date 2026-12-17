@@ -1,0 +1,24 @@
+{"question": "InnoDB의 기본 트랜잭션 격리 수준은 무엇인가요?", "expect": ["default isolation level", "REPEATABLE READ"]}
+{"question": "ERROR 1213은 어떤 오류인가요?", "expect": ["1213", "Deadlock found when trying to get lock"]}
+{"question": "ERROR 1205는 왜 발생하나요?", "expect": ["1205", "Lock wait timeout exceeded"]}
+{"question": "What does error 1062 mean?", "expect": ["1062", "Duplicate entry"]}
+{"question": "MySQL 8.0의 기본 인증 플러그인은 무엇인가요?", "expect": ["caching_sha2_password", "default authentication plugin"]}
+{"question": "innodb_flush_log_at_trx_commit 값을 1로 두면 어떻게 동작하나요?", "expect": ["required for full ACID compliance"]}
+{"question": "MySQL 8.0에서 쿼리 캐시를 사용할 수 있나요?", "expect": ["query cache", "removed"]}
+{"question": "인덱스를 삭제하지 않고 옵티마이저가 사용하지 않게 하려면 어떻게 하나요?", "expect": ["ALTER INDEX", "INVISIBLE"]}
+{"question": "How do I persist a system variable across server restarts?", "expect": ["SET PERSIST", "mysqld-auto.cnf"]}
+{"question": "실행 계획과 실제 실행 시간을 함께 보려면 어떤 구문을 쓰나요?", "expect": ["EXPLAIN ANALYZE", "actual"]}
+{"question": "재귀 CTE는 어떻게 작성하나요?", "expect": ["WITH RECURSIVE", "UNION ALL"]}
+{"question": "mysqldump로 InnoDB 테이블을 잠그지 않고 일관된 백업을 받으려면?", "expect": ["--single-transaction", "consistent"]}
+{"question": "What is a gap lock in InnoDB?", "expect": ["gap lock", "gap between index records"]}
+{"question": "잠긴 행을 건너뛰고 SELECT FOR UPDATE를 실행하려면 어떻게 하나요?", "expect": ["SKIP LOCKED", "never waits"]}
+{"question": "Too many connections 오류가 나면 무엇을 확인해야 하나요?", "expect": ["Too many connections", "max_connections"]}
+{"question": "함수 기반 인덱스(functional index)는 어떻게 만드나요?", "expect": ["functional key part", "CREATE"]}
+{"question": "컬럼을 즉시(INSTANT) 추가할 수 있나요?", "expect": ["ALGORITHM=INSTANT", "ADD COLUMN"]}
+{"question": "doublewrite buffer의 역할은 무엇인가요?", "expect": ["doublewrite buffer", "storage area"]}
+{"question": "root 비밀번호를 잊어버렸을 때 어떻게 재설정하나요?", "expect": ["ALTER USER 'root'@'localhost' IDENTIFIED BY"]}
+{"question": "JSON 데이터를 관계형 테이블처럼 조회하는 함수는 무엇인가요?", "expect": ["JSON_TABLE", "relational table"]}
+{"question": "바이너리 로그의 자동 만료 기간은 어떻게 설정하나요?", "expect": ["binlog_expire_logs_seconds", "expiration period"]}
+{"question": "Packet too large 오류는 어떻게 해결하나요?", "expect": ["max_allowed_packet", "larger"]}
+{"question": "온라인 상태의 다른 서버에서 데이터를 복제(clone)하는 구문은 무엇인가요?", "expect": ["CLONE INSTANCE FROM"]}
+{"question": "Which MySQL version started enforcing CHECK constraints?", "expect": ["8.0.16", "CHECK"]}
