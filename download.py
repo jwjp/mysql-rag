@@ -12,11 +12,22 @@ FILES = {
     "mysql-8.0-relnotes-en.pdf": "mysql-8.0-relnotes-en.pdf",
     "mysql-errors-8.0-en.pdf": "mysql-errors-8.0-en.pdf",
 }
+HEADERS = {"User-Agent": "mysql-rag"}
+
+
+def commit_download(partial, target):
+    """PDF 서명이 있는 파일만 정식 이름으로 바꿉니다."""
+    with open(partial, "rb") as handle:
+        header = handle.read(5)
+    if header != b"%PDF-":
+        partial.unlink(missing_ok=True)
+        raise RuntimeError(f"{target.name}: PDF가 아닌 응답이라 저장하지 않았습니다.")
+    partial.replace(target)
 
 
 def download(url, target):
     partial = target.with_suffix(".part")
-    with requests.get(url, stream=True, timeout=60) as response:
+    with requests.get(url, headers=HEADERS, stream=True, timeout=60) as response:
         response.raise_for_status()
         size = int(response.headers.get("Content-Length", 0))
         with open(partial, "wb") as out, tqdm(
@@ -25,8 +36,7 @@ def download(url, target):
             for block in response.iter_content(1 << 20):
                 out.write(block)
                 bar.update(len(block))
-    # 끝까지 받은 파일만 정식 이름으로 바꿉니다.
-    partial.replace(target)
+    commit_download(partial, target)
 
 
 def main():

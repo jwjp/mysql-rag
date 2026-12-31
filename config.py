@@ -30,3 +30,8 @@ CHUNK_OVERLAP = 150
 TOP_K = int(os.getenv("TOP_K", "5"))
 MAX_NEW_TOKENS = int(os.getenv("MAX_NEW_TOKENS", "1024"))
 MAX_QUERY_CHARS = 1000
+# 이어지는 질문으로 주고받는 이전 대화의 상한
+MAX_HISTORY = 8
+MAX_TURN_CHARS = 8000
+# 답변 아래에 보여 주는 근거 본문의 길이
+EXCERPT_CHARS = 800
