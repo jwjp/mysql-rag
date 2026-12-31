@@ -96,6 +96,24 @@ def test_search_returns_source_and_page(store):
     assert (found["source"], found["page"], found["text"]) == ("a.pdf", 2, DEADLOCK)
 
 
+def test_search_includes_the_following_pages(store):
+    store.sync("a.pdf", chunks("A deadlock starts the section.", "never waits for the lock."))
+    found = store.search("deadlock", k=1)[0]
+    assert found["page"] == 1
+    assert "never waits" in found["text"]
+
+
+def test_search_joins_the_rest_of_the_same_page(store):
+    page = "ALPHA stays in the first piece. " + ("padding " * 180) + "A deadlock closes the page."
+    store.sync("a.pdf", split_pages("a.pdf", [(7, page)], RecursiveCharacterTextSplitter(
+        chunk_size=1000, chunk_overlap=0
+    )))
+    found = store.search("deadlock", k=1)[0]
+    assert found["page"] == 7
+    assert "deadlock" in found["text"].lower()
+    assert "ALPHA stays" in found["text"]
+
+
 @pytest.mark.parametrize("query, expected", [
     ("ERROR 1213은 어떤 오류인가요?", ["Error number: 1213;"]),
     ("오류 코드 my-010262", ["Error number: MY-010262;"]),
@@ -110,7 +128,9 @@ def test_error_number_is_found_exactly_first(store):
     entry = "Error number: 1213; Symbol: ER_LOCK_DEADLOCK; SQLSTATE: 40001"
     store.sync("a.pdf", chunks("Error handling and index", INNODB, entry))
     found = store.search("InnoDB error 1213", k=2)
-    assert [d["text"] for d in found] == [entry, INNODB]
+    assert found[0]["text"] == entry
+    assert found[1]["text"].startswith(INNODB)
+    assert entry in found[1]["text"]
 
 
 def test_changed_embedding_model_is_rejected(tmp_path, monkeypatch):
@@ -204,6 +224,10 @@ def test_expand_query_adds_english_once():
     expanded = expand_query("InnoDB의 기본 트랜잭션 격리 수준은?")
     assert "isolation level" in expanded
     assert expanded.lower().count("isolation") == 1
+    timed = expand_query("실행 계획과 실제 실행 시간을 함께 보려면?")
+    assert "EXPLAIN ANALYZE" in timed
+    assert timed.lower().count("explain") == 1
+    assert "invisible index" in expand_query("옵티마이저가 사용하지 않게 하려면?")
 
 
 def test_exact_phrases_cover_variables_and_sql():

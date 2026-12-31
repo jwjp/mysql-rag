@@ -60,6 +60,8 @@ _TERM_HINTS = tuple(sorted((
     ("시스템 변수", "system variable"),
     ("윈도우 함수", "window function"),
     ("실행 계획", "EXPLAIN"),
+    ("실제 실행 시간", "EXPLAIN ANALYZE"),
+    ("옵티마이저가 사용하지", "invisible index"),
     ("쿼리 캐시", "query cache"),
     ("버퍼 풀", "buffer pool"),
     ("문자 집합", "character set"),
@@ -221,7 +223,7 @@ def split_pages(source, pages, splitter):
             chunks.append({
                 "id": hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:32],
                 "text": piece,
-                "metadata": {"source": source, "page": page},
+                "metadata": {"source": source, "page": page, "index": index},
             })
     return chunks
 
@@ -306,8 +308,56 @@ class Store:
         for phrase in exact_phrases(query):
             # 항목이 청크 경계에 걸치면 겹친 두 조각에 나뉘어 있습니다.
             docs += self._query(vector, 2, where_document={"$contains": phrase})
-        docs += self._query(vector, k)
-        return list({d["id"]: d for d in docs}.values())[:k]
+        docs += self._query(vector, max(k * 4, k))
+        ordered = list({d["id"]: d for d in docs}.values())
+        return self._expand_pages(ordered, k)
+
+    def _page_parts(self, source, page):
+        found = self.collection.get(
+            where={"$and": [{"source": source}, {"page": int(page)}]},
+            include=["documents", "metadatas"],
+        )
+        parts = []
+        for text, meta in zip(found.get("documents") or [], found.get("metadatas") or []):
+            if not text or not meta or meta.get("index") is None:
+                continue
+            parts.append((int(meta["index"]), text))
+        parts.sort()
+        return parts
+
+    def _page_context(self, doc):
+        """같은 페이지의 나머지와 이어지는 두 페이지를 붙입니다.
+
+        설명은 페이지 경계에서 자주 끊기고, 인덱스는 청크를 다시 만들지 않습니다.
+        """
+        original = doc["text"]
+        index = doc.get("index")
+        if index is None:
+            return original
+        source = doc["source"]
+        page = int(doc["page"])
+        others = []
+        for extra in range(3):
+            for part_index, text in self._page_parts(source, page + extra):
+                if extra == 0 and part_index == int(index):
+                    continue
+                others.append(text)
+        if not others:
+            return original
+        return original + "\n" + "\n".join(others)
+
+    def _expand_pages(self, docs, k):
+        seen = set()
+        expanded = []
+        for doc in docs:
+            key = (doc["source"], doc["page"])
+            if key in seen:
+                continue
+            seen.add(key)
+            expanded.append({**doc, "text": self._page_context(doc)})
+            if len(expanded) == k:
+                break
+        return expanded
 
     def _query(self, vector, k, **filters):
         if k <= 0:
@@ -329,6 +379,7 @@ class Store:
                 "text": text,
                 "source": meta["source"],
                 "page": meta["page"],
+                "index": meta.get("index"),
                 "score": round(score, 4),
             })
         return rows
